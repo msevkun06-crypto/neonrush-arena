@@ -2,14 +2,14 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>Арена NeonRush</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: #090612;
+      background: radial-gradient(circle at 50% 0%, #240847, #090612 65%);
       color: #fff;
       min-height: 100vh;
       display: flex;
@@ -17,36 +17,86 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      gap: 12px;
+      gap: 10px;
+      overflow: hidden;
     }
-    .score { font-size: 42px; font-weight: 800; color: #ff2a85; }
-    .best { font-size: 13px; color: #b8a8d8; }
+    body.shake { animation: shake 0.14s linear; }
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      75% { transform: translate(4px, -2px); }
+    }
+    .top { width: 100%; max-width: 340px; display: flex; justify-content: space-between; font-size: 13px; color: #c9bce0; }
+    .score { font-size: 40px; font-weight: 900; color: #ff2a85; line-height: 1.05; }
+    .sub { font-size: 12px; color: #b8a8d8; }
+    .combo-box { width: 100%; max-width: 340px; }
+    .combo-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #ffd166; }
+    .bar { width: 100%; height: 8px; border-radius: 999px; background: #1d1033; overflow: hidden; border: 1px solid #4c1d95; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff2a85, #ffd166); transition: width 0.08s linear; }
+    .hp-fill { background: linear-gradient(90deg, #7209b7, #ff2a85); transition: width 0.12s ease-out; }
+    .arena { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0; }
+    .enemy-meta { font-size: 13px; color: #e2d9f3; }
+    .hp-wrap { width: 220px; height: 10px; }
     .reactor {
-      width: 180px;
-      height: 180px;
+      position: relative;
+      width: 176px;
+      height: 176px;
       border-radius: 50%;
-      border: 3px solid #d4addd;
-      background: radial-gradient(circle, #2c095c, #10002b);
+      border: 3px solid #ff2a85;
+      box-shadow: 0 0 28px rgba(255, 42, 133, 0.35), inset 0 0 24px rgba(157, 78, 221, 0.5);
+      background: radial-gradient(circle, #3b0ca3, #120326);
       color: #fff;
-      font-size: 20px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .reactor.hit { transform: scale(0.95); }
+    .reactor.crit { border-color: #ffd166; box-shadow: 0 0 36px rgba(255, 209, 102, 0.75); }
+    .pop {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 16px;
+      color: #fff;
+      text-shadow: 0 0 10px #ff2a85;
+      animation: popUp 0.65s ease-out forwards;
+    }
+    .pop.crit { color: #ffd166; font-size: 21px; text-shadow: 0 0 14px #ffd166; }
+    @keyframes popUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -68px) scale(1.15); }
+    }
+    .ult {
+      width: 100%;
+      max-width: 340px;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid #ffd166;
+      background: #2a1242;
+      color: #ffd166;
       font-weight: 700;
       cursor: pointer;
-      margin: 6px 0;
     }
-    .upgrades { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; }
+    .ult:disabled { opacity: 0.45; border-color: #5a4a78; color: #b8a8d8; cursor: default; }
+    .upgrades { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 340px; }
     .upgrade {
-      padding: 12px;
+      padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid #5a189a;
       background: #190d2c;
       color: #fff;
       text-align: left;
       cursor: pointer;
-      font-size: 14px;
+      font-size: 13px;
     }
     .reset {
-      margin-top: 6px;
-      padding: 8px 14px;
+      margin-top: 2px;
+      padding: 7px 14px;
       border-radius: 10px;
       border: 1px solid #3c2a5e;
       background: transparent;
@@ -57,10 +107,32 @@
   </style>
 </head>
 <body>
-  <div>Арена NeonRush</div>
+  <div class="top">
+    <span id="waveText">Волна 1</span>
+    <span id="bestWaveText">Рекорд волны: 1</span>
+  </div>
   <div class="score" id="score">0</div>
-  <div class="best" id="best">Рекорд: 0</div>
-  <button class="reactor" id="reactor">РЕАКТОР</button>
+  <div class="sub" id="best">Рекорд: 0</div>
+
+  <div class="combo-box">
+    <div class="combo-head">
+      <span id="comboLabel">Комбо x1.0</span>
+      <span id="critLabel">Крит 18%</span>
+    </div>
+    <div class="bar"><div class="bar-fill" id="comboBar"></div></div>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="enemy-meta" id="enemyMeta">Дрон MK-1 • HP 30/30</div>
+    <div class="bar hp-wrap"><div class="bar-fill hp-fill" id="hpBar" style="width:100%"></div></div>
+    <button class="reactor" id="reactor">
+      <span>АТАКА</span>
+      <span id="dmgPreview" style="font-size:12px;color:#ffd166;">+1</span>
+    </button>
+  </div>
+
+  <button class="ult" id="ultBtn">УЛЬТА: РАЗРЯД (ГОТОВО)</button>
+
   <div class="upgrades">
     <button class="upgrade" id="u1"></button>
     <button class="upgrade" id="u2"></button>
@@ -73,9 +145,58 @@
     if (tg) tg.ready();
 
     const SAVE_KEY = 'neonrush_arena_save_v1';
-    const state = { score: 0, best: 0, power: 1, auto: 0, c1: 10, c2: 50, c3: 30 };
+    const COMBO_WINDOW = 1600;
+    const ULT_COOLDOWN = 12;
+
+    const state = {
+      score: 0,
+      best: 0,
+      wave: 1,
+      bestWave: 1,
+      power: 1,
+      auto: 0,
+      critChance: 0.18,
+      c1: 10,
+      c2: 50,
+      c3: 30
+    };
+
+    let combo = 0;
+    let lastHitAt = 0;
+    let ultLeft = 0;
+    let enemyMaxHp = 30;
+    let enemyHp = 30;
+
     const scoreEl = document.getElementById('score');
     const bestEl = document.getElementById('best');
+    const reactorEl = document.getElementById('reactor');
+    const arenaEl = document.getElementById('arena');
+    const ultBtn = document.getElementById('ultBtn');
+
+    function calcEnemyHp(wave) {
+      return Math.round(25 * Math.pow(1.26, wave - 1));
+    }
+
+    function spawnWave(resetHp = true) {
+      enemyMaxHp = calcEnemyHp(state.wave);
+      if (resetHp) enemyHp = enemyMaxHp;
+      else enemyHp = Math.min(enemyHp, enemyMaxHp);
+    }
+
+    function getComboMult() {
+      return Math.min(2.5, 1 + Math.floor(combo / 3) * 0.25);
+    }
+
+    function spawnPop(text, isCrit) {
+      const el = document.createElement('div');
+      el.className = 'pop' + (isCrit ? ' crit' : '');
+      el.textContent = text;
+      const offsetX = (Math.random() - 0.5) * 90;
+      el.style.left = `calc(50% + ${offsetX}px)`;
+      el.style.top = '78px';
+      arenaEl.appendChild(el);
+      setTimeout(() => el.remove(), 650);
+    }
 
     function applySaved(raw) {
       if (!raw) return;
@@ -83,8 +204,11 @@
         const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
         if (typeof s.score === 'number' && s.score >= 0) state.score = s.score;
         if (typeof s.best === 'number' && s.best >= 0) state.best = s.best;
+        if (typeof s.wave === 'number' && s.wave >= 1) state.wave = s.wave;
+        if (typeof s.bestWave === 'number' && s.bestWave >= 1) state.bestWave = s.bestWave;
         if (typeof s.power === 'number' && s.power >= 1) state.power = s.power;
         if (typeof s.auto === 'number' && s.auto >= 0) state.auto = s.auto;
+        if (typeof s.critChance === 'number' && s.critChance >= 0.18) state.critChance = Math.min(0.65, s.critChance);
         if (typeof s.c1 === 'number' && s.c1 > 0) state.c1 = s.c1;
         if (typeof s.c2 === 'number' && s.c2 > 0) state.c2 = s.c2;
         if (typeof s.c3 === 'number' && s.c3 > 0) state.c3 = s.c3;
@@ -93,6 +217,7 @@
 
     function saveState() {
       if (state.score > state.best) state.best = state.score;
+      if (state.wave > state.bestWave) state.bestWave = state.wave;
       const payload = JSON.stringify(state);
       try { localStorage.setItem(SAVE_KEY, payload); } catch (e) {}
       if (tg && tg.CloudStorage && tg.CloudStorage.setItem) {
@@ -100,33 +225,91 @@
       }
     }
 
+    function dealDamage(baseDmg, forceCrit = false) {
+      const now = Date.now();
+      if (now - lastHitAt <= COMBO_WINDOW) combo += 1;
+      else combo = 1;
+      lastHitAt = now;
+
+      const mult = getComboMult();
+      const isCrit = forceCrit || Math.random() < state.critChance;
+      const dmg = Math.max(1, Math.round(baseDmg * mult * (isCrit ? 2.2 : 1)));
+
+      enemyHp -= dmg;
+      state.score += dmg;
+
+      reactorEl.classList.remove('hit', 'crit');
+      void reactorEl.offsetWidth;
+      reactorEl.classList.add('hit');
+      if (isCrit) {
+        reactorEl.classList.add('crit');
+        document.body.classList.remove('shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('shake');
+      }
+
+      spawnPop(isCrit ? `CRIT +${dmg}` : `+${dmg}`, isCrit);
+
+      if (tg && tg.HapticFeedback) {
+        tg.HapticFeedback.impactOccurred(isCrit ? 'heavy' : 'light');
+      }
+
+      if (enemyHp <= 0) {
+        const reward = Math.round(10 * Math.pow(1.15, state.wave - 1));
+        state.score += reward;
+        state.wave += 1;
+        spawnPop(`ВОЛНА +${reward}`, true);
+        spawnWave(true);
+      }
+
+      saveState();
+      render();
+    }
+
     function render() {
+      const mult = getComboMult();
       scoreEl.textContent = Math.floor(state.score);
       bestEl.textContent = 'Рекорд: ' + Math.floor(state.best);
-      document.getElementById('u1').textContent = `Перегрузка реактора (+${state.power}/клик) — ${state.c1}`;
-      document.getElementById('u2').textContent = `Ударная волна (+5/клик) — ${state.c2}`;
-      document.getElementById('u3').textContent = `Стабилизатор (+2/сек) — ${state.c3}`;
+      document.getElementById('waveText').textContent = `Волна ${state.wave}`;
+      document.getElementById('bestWaveText').textContent = `Рекорд волны: ${state.bestWave}`;
+      document.getElementById('comboLabel').textContent = `Комбо x${mult.toFixed(2)} (${combo})`;
+      document.getElementById('critLabel').textContent = `Крит ${Math.round(state.critChance * 100)}%`;
+      document.getElementById('enemyMeta').textContent = `Дрон MK-${state.wave} • HP ${Math.max(0, Math.ceil(enemyHp))}/${enemyMaxHp}`;
+      document.getElementById('hpBar').style.width = `${Math.max(0, (enemyHp / enemyMaxHp) * 100)}%`;
+      document.getElementById('dmgPreview').textContent = `ур. ${state.power}`;
+
+      ultBtn.disabled = ultLeft > 0;
+      ultBtn.textContent = ultLeft > 0 ? `УЛЬТА: ПЕРЕЗАРЯДКА (${ultLeft}с)` : 'УЛЬТА: РАЗРЯД (ГОТОВО)';
+
+      document.getElementById('u1').textContent = `Перегрузка реактора (+1 урон) — ${state.c1}`;
+      document.getElementById('u2').textContent = `Крит-катализатор (+5% крит) — ${state.c2}`;
+      document.getElementById('u3').textContent = `Авто-турель (+${Math.max(2, state.auto + 2)}/сек) — ${state.c3}`;
     }
 
     try { applySaved(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+    spawnWave(true);
     render();
 
     if (tg && tg.CloudStorage && tg.CloudStorage.getItem) {
       tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
         if (!err && value) {
           const prevScore = state.score;
+          const prevWave = state.wave;
           applySaved(value);
           if (state.score < prevScore) state.score = prevScore;
+          if (state.wave < prevWave) state.wave = prevWave;
+          spawnWave(true);
           render();
         }
       });
     }
 
-    document.getElementById('reactor').addEventListener('click', () => {
-      state.score += state.power;
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
-      saveState();
-      render();
+    reactorEl.addEventListener('click', () => dealDamage(state.power, false));
+
+    ultBtn.addEventListener('click', () => {
+      if (ultLeft > 0) return;
+      ultLeft = ULT_COOLDOWN;
+      dealDamage(state.power * 6 + state.wave * 5, true);
     });
 
     document.getElementById('u1').addEventListener('click', () => {
@@ -140,10 +323,10 @@
     });
 
     document.getElementById('u2').addEventListener('click', () => {
-      if (state.score >= state.c2) {
+      if (state.score >= state.c2 && state.critChance < 0.65) {
         state.score -= state.c2;
-        state.power += 5;
-        state.c2 = Math.ceil(state.c2 * 1.5);
+        state.critChance = Math.min(0.65, Number((state.critChance + 0.05).toFixed(2)));
+        state.c2 = Math.ceil(state.c2 * 1.55);
         saveState();
         render();
       }
@@ -161,20 +344,38 @@
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       state.score = 0;
+      state.wave = 1;
       state.power = 1;
       state.auto = 0;
+      state.critChance = 0.18;
       state.c1 = 10;
       state.c2 = 50;
       state.c3 = 30;
+      combo = 0;
+      ultLeft = 0;
+      spawnWave(true);
       saveState();
       render();
     });
 
     setInterval(() => {
+      const now = Date.now();
+      if (combo > 0 && now - lastHitAt > COMBO_WINDOW) {
+        combo = 0;
+      }
+      const left = combo > 0 ? Math.max(0, 1 - (now - lastHitAt) / COMBO_WINDOW) : 0;
+      document.getElementById('comboBar').style.width = `${left * 100}%`;
+      if (ultLeft > 0) {
+        ultLeft -= 0.1;
+        if (ultLeft < 0) ultLeft = 0;
+        ultBtn.disabled = ultLeft > 0;
+        ultBtn.textContent = ultLeft > 0 ? `УЛЬТА: ПЕРЕЗАРЯДКА (${Math.ceil(ultLeft)}с)` : 'УЛЬТА: РАЗРЯД (ГОТОВО)';
+      }
+    }, 100);
+
+    setInterval(() => {
       if (state.auto > 0) {
-        state.score += state.auto;
-        saveState();
-        render();
+        dealDamage(state.auto, false);
       }
     }, 1000);
   </script>
