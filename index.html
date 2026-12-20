@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NeonRush Arena</title>
+  <title>Арена NeonRush</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body {
+    * {
       margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
       background: #090612;
@@ -16,63 +16,179 @@
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      gap: 16px;
+      font-size: 16px;
       padding: 16px;
       box-sizing: border-box;
     }
-    .score { font-size: 40px; font-weight: 800; color: #ff2a85; }
+    .score { font-size: 42px; font-weight: 800; color: #ff2a85; margin-bottom: 12px; }
+    .best { font-size: 13px; color: #b8a8d8; margin-bottom: 14px; }
     .reactor {
-      width: 190px;
-      height: 190px;
+      width: 180px;
+      height: 180px;
       border-radius: 50%;
-      border: 3px solid #9d4edd;
-      background: radial-gradient(circle, #3c096c, #10002b);
+      border: 3px solid #d4addd;
+      background: radial-gradient(circle, #2c095c, #10002b);
       color: #fff;
       font-size: 20px;
       font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 18px;
     }
     .upgrades { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; }
-    button.upg {
+    .upgrade {
       padding: 12px;
       border-radius: 12px;
       border: 1px solid #5a189a;
-      background: #190d2e;
+      background: #190d2c;
       color: #fff;
       text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .reset {
+      margin-top: 14px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #3c2a5e;
+      background: transparent;
+      color: #c9bce0;
+      font-size: 12px;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div>NEONRUSH ARENA</div>
+  <div>Арена NeonRush</div>
   <div class="score" id="score">0</div>
+  <div class="best" id="best">Рекорд: 0</div>
   <button class="reactor" id="reactor">РЕАКТОР</button>
   <div class="upgrades">
-    <button class="upg" id="u1">Перегрузка реактора (+1/клик) — 10</button>
-    <button class="upg" id="u2">Ударная волна (+5/клик) — 50</button>
-    <button class="upg" id="u3">Стабилизатор (+2/сек) — 30</button>
+    <button class="upgrade" id="u1"></button>
+    <button class="upgrade" id="u2"></button>
+    <button class="upgrade" id="u3"></button>
   </div>
+  <button class="reset" id="resetBtn">Сбросить прогресс</button>
+
   <script>
-    const tg = window.Telegram?.WebApp;
-    tg?.expand?.();
-    let score = 0, power = 1, auto = 0;
-    let c1 = 10, c2 = 50, c3 = 30;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) tg.ready();
+
+    const SAVE_KEY = 'neonrush_arena_save_v1';
+    const state = {
+      score: 0,
+      best: 0,
+      power: 1,
+      auto: 0,
+      c1: 10,
+      c2: 50,
+      c3: 30
+    };
+
     const scoreEl = document.getElementById('score');
-    const render = () => {
-      scoreEl.textContent = Math.floor(score);
-      document.getElementById('u1').textContent = `Перегрузка реактора (+1/клик) — ${c1}`;
-      document.getElementById('u2').textContent = `Ударная волна (+5/клик) — ${c2}`;
-      document.getElementById('u3').textContent = `Стабилизатор (+2/сек) — ${c3}`;
-    };
-    document.getElementById('reactor').onclick = () => {
-      score += power;
-      tg?.HapticFeedback?.impactOccurred?.('light');
-      render();
-    };
-    document.getElementById('u1').onclick = () => { if (score >= c1) { score -= c1; power += 1; c1 = Math.round(c1 * 1.6); render(); } };
-    document.getElementById('u2').onclick = () => { if (score >= c2) { score -= c2; power += 5; c2 = Math.round(c2 * 1.7); render(); } };
-    document.getElementById('u3').onclick = () => { if (score >= c3) { score -= c3; auto += 2; c3 = Math.round(c3 * 1.65); render(); } };
-    setInterval(() => { if (auto > 0) { score += auto; render(); } }, 1000);
+    const bestEl = document.getElementById('best');
+
+    function applySaved(raw) {
+      if (!raw) return;
+      try {
+        const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (typeof s.score === 'number' && s.score >= 0) state.score = s.score;
+        if (typeof s.best === 'number' && s.best >= 0) state.best = s.best;
+        if (typeof s.power === 'number' && s.power >= 1) state.power = s.power;
+        if (typeof s.auto === 'number' && s.auto >= 0) state.auto = s.auto;
+        if (typeof s.c1 === 'number' && s.c1 > 0) state.c1 = s.c1;
+        if (typeof s.c2 === 'number' && s.c2 > 0) state.c2 = s.c2;
+        if (typeof s.c3 === 'number' && s.c3 > 0) state.c3 = s.c3;
+      } catch (e) {}
+    }
+
+    function saveState() {
+      if (state.score > state.best) state.best = state.score;
+      const payload = JSON.stringify(state);
+      try { localStorage.setItem(SAVE_KEY, payload); } catch (e) {}
+      if (tg && tg.CloudStorage && tg.CloudStorage.setItem) {
+        try { tg.CloudStorage.setItem(SAVE_KEY, payload); } catch (e) {}
+      }
+    }
+
+    function render() {
+      scoreEl.textContent = Math.floor(state.score);
+      bestEl.textContent = 'Рекорд: ' + Math.floor(state.best);
+      document.getElementById('u1').textContent = `Перегрузка реактора (+${state.power}/клик) — ${state.c1}`;
+      document.getElementById('u2').textContent = `Ударная волна (+5/клик) — ${state.c2}`;
+      document.getElementById('u3').textContent = `Стабилизатор (+2/сек) — ${state.c3}`;
+    }
+
+    // Загрузка из localStorage сразу
+    try { applySaved(localStorage.getItem(SAVE_KEY)); } catch (e) {}
     render();
+
+    // Подхват из CloudStorage Telegram (если есть более свежий прогресс)
+    if (tg && tg.CloudStorage && tg.CloudStorage.getItem) {
+      tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
+        if (!err && value) {
+          const prevScore = state.score;
+          applySaved(value);
+          if (state.score < prevScore) state.score = prevScore;
+          render();
+        }
+      });
+    }
+
+    document.getElementById('reactor').addEventListener('click', () => {
+      state.score += state.power;
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      saveState();
+      render();
+    });
+
+    document.getElementById('u1').addEventListener('click', () => {
+      if (state.score >= state.c1) {
+        state.score -= state.c1;
+        state.power += 1;
+        state.c1 = Math.ceil(state.c1 * 1.4);
+        saveState();
+        render();
+      }
+    });
+
+    document.getElementById('u2').addEventListener('click', () => {
+      if (state.score >= state.c2) {
+        state.score -= state.c2;
+        state.power += 5;
+        state.c2 = Math.ceil(state.c2 * 1.5);
+        saveState();
+        render();
+      }
+    });
+
+    document.getElementById('u3').addEventListener('click', () => {
+      if (state.score >= state.c3) {
+        state.score -= state.c3;
+        state.auto += 2;
+        state.c3 = Math.ceil(state.c3 * 1.45);
+        saveState();
+        render();
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state.score = 0;
+      state.power = 1;
+      state.auto = 0;
+      state.c1 = 10;
+      state.c2 = 50;
+      state.c3 = 30;
+      saveState();
+      render();
+    });
+
+    setInterval(() => {
+      if (state.auto > 0) {
+        state.score += state.auto;
+        saveState();
+        render();
+      }
+    }, 1000);
   </script>
 </body>
 </html>
