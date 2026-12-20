@@ -3,381 +3,529 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Арена NeonRush</title>
+  <title>NeonRush Arena</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at 50% 0%, #240847, #090612 65%);
+      background: #07040e;
       color: #fff;
-      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 16px;
-      gap: 10px;
+    }
+    .hud {
+      width: 100%;
+      max-width: 420px;
+      padding: 8px 12px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #d6c8f2;
+      z-index: 2;
+    }
+    .score-big { font-size: 20px; font-weight: 900; color: #ff2a85; }
+    .sub-hud {
+      width: 100%;
+      max-width: 420px;
+      padding: 0 12px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #ffd166;
+    }
+    .hp-hearts { color: #ff4d6d; font-size: 14px; letter-spacing: 2px; }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      flex: 1;
+      min-height: 280px;
+      border-top: 1px solid #3c146e;
+      border-bottom: 1px solid #3c146e;
+      background: radial-gradient(circle at 50% 85%, #1d083d, #07040e 70%);
       overflow: hidden;
     }
-    body.shake { animation: shake 0.14s linear; }
-    @keyframes shake {
-      0%, 100% { transform: translate(0, 0); }
-      25% { transform: translate(-4px, 2px); }
-      75% { transform: translate(4px, -2px); }
-    }
-    .top { width: 100%; max-width: 340px; display: flex; justify-content: space-between; font-size: 13px; color: #c9bce0; }
-    .score { font-size: 40px; font-weight: 900; color: #ff2a85; line-height: 1.05; }
-    .sub { font-size: 12px; color: #b8a8d8; }
-    .combo-box { width: 100%; max-width: 340px; }
-    .combo-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #ffd166; }
-    .bar { width: 100%; height: 8px; border-radius: 999px; background: #1d1033; overflow: hidden; border: 1px solid #4c1d95; }
-    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff2a85, #ffd166); transition: width 0.08s linear; }
-    .hp-fill { background: linear-gradient(90deg, #7209b7, #ff2a85); transition: width 0.12s ease-out; }
-    .arena { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0; }
-    .enemy-meta { font-size: 13px; color: #e2d9f3; }
-    .hp-wrap { width: 220px; height: 10px; }
-    .reactor {
-      position: relative;
-      width: 176px;
-      height: 176px;
-      border-radius: 50%;
-      border: 3px solid #ff2a85;
-      box-shadow: 0 0 28px rgba(255, 42, 133, 0.35), inset 0 0 24px rgba(157, 78, 221, 0.5);
-      background: radial-gradient(circle, #3b0ca3, #120326);
-      color: #fff;
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-      display: flex;
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 4, 14, 0.82);
+      display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
     }
-    .reactor.hit { transform: scale(0.95); }
-    .reactor.crit { border-color: #ffd166; box-shadow: 0 0 36px rgba(255, 209, 102, 0.75); }
-    .pop {
-      position: absolute;
-      pointer-events: none;
-      font-weight: 900;
-      font-size: 16px;
+    .overlay.show { display: flex; }
+    .overlay h2 { font-size: 26px; color: #ff2a85; }
+    .overlay button {
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: 2px solid #ff2a85;
+      background: #240847;
       color: #fff;
-      text-shadow: 0 0 10px #ff2a85;
-      animation: popUp 0.65s ease-out forwards;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
     }
-    .pop.crit { color: #ffd166; font-size: 21px; text-shadow: 0 0 14px #ffd166; }
-    @keyframes popUp {
-      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
-      100% { opacity: 0; transform: translate(-50%, -68px) scale(1.15); }
+    .controls {
+      width: 100%;
+      max-width: 420px;
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #0d0719;
     }
     .ult {
       width: 100%;
-      max-width: 340px;
-      padding: 11px;
-      border-radius: 12px;
-      border: 1px solid #ffd166;
-      background: #2a1242;
-      color: #ffd166;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .ult:disabled { opacity: 0.45; border-color: #5a4a78; color: #b8a8d8; cursor: default; }
-    .upgrades { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 340px; }
-    .upgrade {
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid #5a189a;
-      background: #190d2c;
-      color: #fff;
-      text-align: left;
-      cursor: pointer;
-      font-size: 13px;
-    }
-    .reset {
-      margin-top: 2px;
-      padding: 7px 14px;
+      padding: 9px;
       border-radius: 10px;
-      border: 1px solid #3c2a5e;
-      background: transparent;
-      color: #c9bce0;
-      font-size: 12px;
+      border: 1px solid #ffd166;
+      background: #26103d;
+      color: #ffd166;
+      font-weight: 800;
+      font-size: 13px;
       cursor: pointer;
     }
+    .ult:disabled { opacity: 0.45; border-color: #4b3a68; color: #a99bc4; }
+    .shop { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .up {
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1px solid #5a189a;
+      background: #170b2b;
+      color: #fff;
+      font-size: 11px;
+      text-align: center;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .up span { display: block; color: #ffd166; font-weight: 700; margin-top: 2px; }
   </style>
 </head>
 <body>
-  <div class="top">
-    <span id="waveText">Волна 1</span>
-    <span id="bestWaveText">Рекорд волны: 1</span>
+  <div class="hud">
+    <div>Волна <b id="waveEl">1</b> <span style="color:#8f7cb5;">(рек. <span id="bestWaveEl">1</span>)</span></div>
+    <div class="score-big" id="scoreEl">0</div>
   </div>
-  <div class="score" id="score">0</div>
-  <div class="sub" id="best">Рекорд: 0</div>
+  <div class="sub-hud">
+    <div id="comboEl">Комбо x1.0 • Крит 18%</div>
+    <div class="hp-hearts" id="hpEl">♥♥♥♥♥</div>
+  </div>
 
-  <div class="combo-box">
-    <div class="combo-head">
-      <span id="comboLabel">Комбо x1.0</span>
-      <span id="critLabel">Крит 18%</span>
+  <div class="canvas-wrap" id="wrap">
+    <canvas id="game"></canvas>
+    <div class="overlay" id="gameOver">
+      <h2>ПРОРЫВ ОБОРОНЫ</h2>
+      <div id="goStats" style="font-size:14px;color:#d6c8f2;">Счёт: 0 • Волна: 1</div>
+      <button id="restartBtn">ИГРАТЬ СНОВА</button>
     </div>
-    <div class="bar"><div class="bar-fill" id="comboBar"></div></div>
   </div>
 
-  <div class="arena" id="arena">
-    <div class="enemy-meta" id="enemyMeta">Дрон MK-1 • HP 30/30</div>
-    <div class="bar hp-wrap"><div class="bar-fill hp-fill" id="hpBar" style="width:100%"></div></div>
-    <button class="reactor" id="reactor">
-      <span>АТАКА</span>
-      <span id="dmgPreview" style="font-size:12px;color:#ffd166;">+1</span>
-    </button>
+  <div class="controls">
+    <button class="ult" id="ultBtn">УЛЬТА: EMP-РАЗРЯД (ГОТОВО)</button>
+    <div class="shop">
+      <button class="up" id="u1">Урон +1<span>15</span></button>
+      <button class="up" id="u2">Крит +5%<span>40</span></button>
+      <button class="up" id="u3">Скорость<span>35</span></button>
+    </div>
   </div>
-
-  <button class="ult" id="ultBtn">УЛЬТА: РАЗРЯД (ГОТОВО)</button>
-
-  <div class="upgrades">
-    <button class="upgrade" id="u1"></button>
-    <button class="upgrade" id="u2"></button>
-    <button class="upgrade" id="u3"></button>
-  </div>
-  <button class="reset" id="resetBtn">Сбросить прогресс</button>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) tg.ready();
+    if (tg) { tg.ready(); tg.expand(); }
 
     const SAVE_KEY = 'neonrush_arena_save_v1';
-    const COMBO_WINDOW = 1600;
-    const ULT_COOLDOWN = 12;
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const wrap = document.getElementById('wrap');
 
     const state = {
-      score: 0,
-      best: 0,
-      wave: 1,
-      bestWave: 1,
-      power: 1,
-      auto: 0,
-      critChance: 0.18,
-      c1: 10,
-      c2: 50,
-      c3: 30
+      score: 0, best: 0, wave: 1, bestWave: 1,
+      power: 2, crit: 0.18, fireRate: 1,
+      c1: 15, c2: 40, c3: 35
     };
 
-    let combo = 0;
-    let lastHitAt = 0;
-    let ultLeft = 0;
-    let enemyMaxHp = 30;
-    let enemyHp = 30;
-
-    const scoreEl = document.getElementById('score');
-    const bestEl = document.getElementById('best');
-    const reactorEl = document.getElementById('reactor');
-    const arenaEl = document.getElementById('arena');
-    const ultBtn = document.getElementById('ultBtn');
-
-    function calcEnemyHp(wave) {
-      return Math.round(25 * Math.pow(1.26, wave - 1));
+    let W = 360, H = 420;
+    function resize() {
+      const r = wrap.getBoundingClientRect();
+      W = canvas.width = Math.max(260, Math.floor(r.width));
+      H = canvas.height = Math.max(260, Math.floor(r.height));
+      if (player.x > W - 20) player.x = W / 2;
+      player.y = H - 36;
     }
 
-    function spawnWave(resetHp = true) {
-      enemyMaxHp = calcEnemyHp(state.wave);
-      if (resetHp) enemyHp = enemyMaxHp;
-      else enemyHp = Math.min(enemyHp, enemyMaxHp);
-    }
+    const player = { x: 180, y: 380, hp: 5, maxHp: 5 };
+    let bullets = [], enemies = [], particles = [], texts = [];
+    let spawnTimer = 0, shootTimer = 0, enemiesToSpawn = 6, spawned = 0, killsInWave = 0;
+    let combo = 0, comboTimer = 0, ultCd = 0, shake = 0, paused = false;
 
-    function getComboMult() {
-      return Math.min(2.5, 1 + Math.floor(combo / 3) * 0.25);
-    }
-
-    function spawnPop(text, isCrit) {
-      const el = document.createElement('div');
-      el.className = 'pop' + (isCrit ? ' crit' : '');
-      el.textContent = text;
-      const offsetX = (Math.random() - 0.5) * 90;
-      el.style.left = `calc(50% + ${offsetX}px)`;
-      el.style.top = '78px';
-      arenaEl.appendChild(el);
-      setTimeout(() => el.remove(), 650);
-    }
-
-    function applySaved(raw) {
-      if (!raw) return;
+    function loadSave() {
       try {
-        const s = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        if (typeof s.score === 'number' && s.score >= 0) state.score = s.score;
-        if (typeof s.best === 'number' && s.best >= 0) state.best = s.best;
-        if (typeof s.wave === 'number' && s.wave >= 1) state.wave = s.wave;
-        if (typeof s.bestWave === 'number' && s.bestWave >= 1) state.bestWave = s.bestWave;
-        if (typeof s.power === 'number' && s.power >= 1) state.power = s.power;
-        if (typeof s.auto === 'number' && s.auto >= 0) state.auto = s.auto;
-        if (typeof s.critChance === 'number' && s.critChance >= 0.18) state.critChance = Math.min(0.65, s.critChance);
-        if (typeof s.c1 === 'number' && s.c1 > 0) state.c1 = s.c1;
-        if (typeof s.c2 === 'number' && s.c2 > 0) state.c2 = s.c2;
-        if (typeof s.c3 === 'number' && s.c3 > 0) state.c3 = s.c3;
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (typeof s.score === 'number') state.score = Math.max(0, s.score);
+        if (typeof s.best === 'number') state.best = Math.max(0, s.best);
+        if (typeof s.bestWave === 'number') state.bestWave = Math.max(1, s.bestWave);
+        if (typeof s.power === 'number') state.power = Math.max(2, s.power);
+        if (typeof s.crit === 'number') state.crit = Math.min(0.65, Math.max(0.18, s.crit));
+        if (typeof s.fireRate === 'number') state.fireRate = Math.min(5, Math.max(1, s.fireRate));
+        if (typeof s.c1 === 'number') state.c1 = Math.max(15, s.c1);
+        if (typeof s.c2 === 'number') state.c2 = Math.max(40, s.c2);
+        if (typeof s.c3 === 'number') state.c3 = Math.max(35, s.c3);
       } catch (e) {}
     }
 
-    function saveState() {
+    function save() {
       if (state.score > state.best) state.best = state.score;
       if (state.wave > state.bestWave) state.bestWave = state.wave;
-      const payload = JSON.stringify(state);
-      try { localStorage.setItem(SAVE_KEY, payload); } catch (e) {}
+      const data = JSON.stringify(state);
+      try { localStorage.setItem(SAVE_KEY, data); } catch (e) {}
       if (tg && tg.CloudStorage && tg.CloudStorage.setItem) {
-        try { tg.CloudStorage.setItem(SAVE_KEY, payload); } catch (e) {}
+        try { tg.CloudStorage.setItem(SAVE_KEY, data); } catch (e) {}
       }
     }
 
-    function dealDamage(baseDmg, forceCrit = false) {
-      const now = Date.now();
-      if (now - lastHitAt <= COMBO_WINDOW) combo += 1;
-      else combo = 1;
-      lastHitAt = now;
+    function updateHud() {
+      const mult = Math.min(2.5, 1 + Math.floor(combo / 3) * 0.25);
+      document.getElementById('waveEl').textContent = state.wave;
+      document.getElementById('bestWaveEl').textContent = state.bestWave;
+      document.getElementById('scoreEl').textContent = Math.floor(state.score);
+      document.getElementById('comboEl').textContent = `Комбо x${mult.toFixed(2)} • Крит ${Math.round(state.crit * 100)}%`;
+      document.getElementById('hpEl').textContent = '♥'.repeat(Math.max(0, player.hp)) + '♡'.repeat(Math.max(0, player.maxHp - player.hp));
 
-      const mult = getComboMult();
-      const isCrit = forceCrit || Math.random() < state.critChance;
-      const dmg = Math.max(1, Math.round(baseDmg * mult * (isCrit ? 2.2 : 1)));
+      const ultBtn = document.getElementById('ultBtn');
+      ultBtn.disabled = ultCd > 0 || paused;
+      ultBtn.textContent = ultCd > 0 ? `УЛЬТА: ПЕРЕЗАРЯДКА (${Math.ceil(ultCd)}с)` : 'УЛЬТА: EMP-РАЗРЯД (ГОТОВО)';
 
-      enemyHp -= dmg;
-      state.score += dmg;
-
-      reactorEl.classList.remove('hit', 'crit');
-      void reactorEl.offsetWidth;
-      reactorEl.classList.add('hit');
-      if (isCrit) {
-        reactorEl.classList.add('crit');
-        document.body.classList.remove('shake');
-        void document.body.offsetWidth;
-        document.body.classList.add('shake');
-      }
-
-      spawnPop(isCrit ? `CRIT +${dmg}` : `+${dmg}`, isCrit);
-
-      if (tg && tg.HapticFeedback) {
-        tg.HapticFeedback.impactOccurred(isCrit ? 'heavy' : 'light');
-      }
-
-      if (enemyHp <= 0) {
-        const reward = Math.round(10 * Math.pow(1.15, state.wave - 1));
-        state.score += reward;
-        state.wave += 1;
-        spawnPop(`ВОЛНА +${reward}`, true);
-        spawnWave(true);
-      }
-
-      saveState();
-      render();
+      document.getElementById('u1').innerHTML = `Урон +1 (${state.power})<span>${state.c1}</span>`;
+      document.getElementById('u2').innerHTML = `Крит +5%<span>${state.crit >= 0.65 ? 'МАКС' : state.c2}</span>`;
+      document.getElementById('u3').innerHTML = `Скорость (${state.fireRate})<span>${state.fireRate >= 5 ? 'МАКС' : state.c3}</span>`;
     }
 
-    function render() {
-      const mult = getComboMult();
-      scoreEl.textContent = Math.floor(state.score);
-      bestEl.textContent = 'Рекорд: ' + Math.floor(state.best);
-      document.getElementById('waveText').textContent = `Волна ${state.wave}`;
-      document.getElementById('bestWaveText').textContent = `Рекорд волны: ${state.bestWave}`;
-      document.getElementById('comboLabel').textContent = `Комбо x${mult.toFixed(2)} (${combo})`;
-      document.getElementById('critLabel').textContent = `Крит ${Math.round(state.critChance * 100)}%`;
-      document.getElementById('enemyMeta').textContent = `Дрон MK-${state.wave} • HP ${Math.max(0, Math.ceil(enemyHp))}/${enemyMaxHp}`;
-      document.getElementById('hpBar').style.width = `${Math.max(0, (enemyHp / enemyMaxHp) * 100)}%`;
-      document.getElementById('dmgPreview').textContent = `ур. ${state.power}`;
-
-      ultBtn.disabled = ultLeft > 0;
-      ultBtn.textContent = ultLeft > 0 ? `УЛЬТА: ПЕРЕЗАРЯДКА (${ultLeft}с)` : 'УЛЬТА: РАЗРЯД (ГОТОВО)';
-
-      document.getElementById('u1').textContent = `Перегрузка реактора (+1 урон) — ${state.c1}`;
-      document.getElementById('u2').textContent = `Крит-катализатор (+5% крит) — ${state.c2}`;
-      document.getElementById('u3').textContent = `Авто-турель (+${Math.max(2, state.auto + 2)}/сек) — ${state.c3}`;
-    }
-
-    try { applySaved(localStorage.getItem(SAVE_KEY)); } catch (e) {}
-    spawnWave(true);
-    render();
-
-    if (tg && tg.CloudStorage && tg.CloudStorage.getItem) {
-      tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
-        if (!err && value) {
-          const prevScore = state.score;
-          const prevWave = state.wave;
-          applySaved(value);
-          if (state.score < prevScore) state.score = prevScore;
-          if (state.wave < prevWave) state.wave = prevWave;
-          spawnWave(true);
-          render();
-        }
+    function spawnEnemy() {
+      const isBossWave = state.wave % 5 === 0 && spawned === enemiesToSpawn - 1;
+      if (isBossWave) {
+        const maxHp = Math.round(45 * state.wave);
+        enemies.push({
+          x: W / 2, y: -36, r: 34, hp: maxHp, maxHp,
+          vy: 28 + state.wave * 1.1, vx: 65, color: '#ffd166',
+          type: 'boss', reward: 80 + state.wave * 15
+        });
+        return;
+      }
+      const roll = Math.random();
+      let type = 'drone', r = 16, hp = Math.round(4 + state.wave * 2.2), vy = 58 + state.wave * 3, color = '#9d4edd', reward = 8;
+      if (roll < 0.25 && state.wave >= 2) {
+        type = 'scout'; r = 12; hp = Math.max(3, Math.round(hp * 0.7)); vy *= 1.5; color = '#00f5d4'; reward = 12;
+      } else if (roll > 0.78 && state.wave >= 3) {
+        type = 'tank'; r = 21; hp = Math.round(hp * 2.1); vy *= 0.68; color = '#ff2a85'; reward = 20;
+      }
+      enemies.push({
+        x: r + 10 + Math.random() * (W - 2 * (r + 10)),
+        y: -r - 8, r, hp, maxHp: hp, vy, vx: type === 'scout' ? (Math.random() < 0.5 ? -55 : 55) : 0,
+        color, type, reward
       });
     }
 
-    reactorEl.addEventListener('click', () => dealDamage(state.power, false));
+    function addBurst(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 50 + Math.random() * 140;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, color, r: 2 + Math.random() * 2.5 });
+      }
+    }
 
-    ultBtn.addEventListener('click', () => {
-      if (ultLeft > 0) return;
-      ultLeft = ULT_COOLDOWN;
-      dealDamage(state.power * 6 + state.wave * 5, true);
+    function addText(x, y, text, color) {
+      texts.push({ x, y, text, color, life: 0.7 });
+    }
+
+    function hitEnemy(e, rawDmg, forceCrit = false) {
+      const mult = Math.min(2.5, 1 + Math.floor(combo / 3) * 0.25);
+      const isCrit = forceCrit || Math.random() < state.crit;
+      const dmg = Math.max(1, Math.round(rawDmg * mult * (isCrit ? 2.2 : 1)));
+      e.hp -= dmg;
+      if (isCrit) { shake = 5; addText(e.x, e.y - e.r, `CRIT -${dmg}`, '#ffd166'); }
+      else addText(e.x, e.y - e.r, `-${dmg}`, '#ffffff');
+      addBurst(e.x, e.y, isCrit ? '#ffd166' : e.color, isCrit ? 7 : 4);
+      if (tg && tg.HapticFeedback && isCrit) tg.HapticFeedback.impactOccurred('medium');
+
+      if (e.hp <= 0) {
+        combo += 1;
+        comboTimer = 2.4;
+        state.score += e.reward;
+        killsInWave += 1;
+        addBurst(e.x, e.y, e.color, e.type === 'boss' ? 24 : 12);
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(e.type === 'boss' ? 'heavy' : 'light');
+        save();
+        updateHud();
+        return true;
+      }
+      return false;
+    }
+
+    function startWave(w) {
+      state.wave = w;
+      enemiesToSpawn = 5 + Math.min(18, w * 2);
+      spawned = 0;
+      killsInWave = 0;
+      spawnTimer = 0.4;
+      addText(W / 2, H / 2 - 40, w % 5 === 0 ? `БОСС • ВОЛНА ${w}` : `ВОЛНА ${w}`, '#ffd166');
+      updateHud();
+    }
+
+    // Управление пальцем/мышью
+    function movePlayer(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      player.x = Math.max(20, Math.min(W - 20, clientX - rect.left));
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      if (paused) return;
+      movePlayer(e.clientX);
+      const rect = canvas.getBoundingClientRect();
+      const tx = e.clientX - rect.left, ty = e.clientY - rect.top;
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        if (Math.hypot(en.x - tx, en.y - ty) <= en.r + 18) {
+          if (hitEnemy(en, state.power * 1.4, false)) enemies.splice(i, 1);
+          break;
+        }
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (paused || e.buttons === 0 && e.pointerType === 'mouse') return;
+      movePlayer(e.clientX);
     });
 
+    // Ульта EMP
+    document.getElementById('ultBtn').addEventListener('click', () => {
+      if (ultCd > 0 || paused) return;
+      ultCd = 14;
+      shake = 10;
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (hitEnemy(enemies[i], state.power * 8 + state.wave * 6, true)) {
+          enemies.splice(i, 1);
+        }
+      }
+      addBurst(W / 2, H / 2, '#00f5d4', 28);
+      updateHud();
+    });
+
+    // Магазин прокачек
     document.getElementById('u1').addEventListener('click', () => {
       if (state.score >= state.c1) {
-        state.score -= state.c1;
-        state.power += 1;
-        state.c1 = Math.ceil(state.c1 * 1.4);
-        saveState();
-        render();
+        state.score -= state.c1; state.power += 1; state.c1 = Math.ceil(state.c1 * 1.45);
+        save(); updateHud();
       }
     });
-
     document.getElementById('u2').addEventListener('click', () => {
-      if (state.score >= state.c2 && state.critChance < 0.65) {
-        state.score -= state.c2;
-        state.critChance = Math.min(0.65, Number((state.critChance + 0.05).toFixed(2)));
-        state.c2 = Math.ceil(state.c2 * 1.55);
-        saveState();
-        render();
+      if (state.score >= state.c2 && state.crit < 0.65) {
+        state.score -= state.c2; state.crit = Number(Math.min(0.65, state.crit + 0.05).toFixed(2));
+        state.c2 = Math.ceil(state.c2 * 1.55); save(); updateHud();
       }
     });
-
     document.getElementById('u3').addEventListener('click', () => {
-      if (state.score >= state.c3) {
-        state.score -= state.c3;
-        state.auto += 2;
-        state.c3 = Math.ceil(state.c3 * 1.45);
-        saveState();
-        render();
+      if (state.score >= state.c3 && state.fireRate < 5) {
+        state.score -= state.c3; state.fireRate += 1; state.c3 = Math.ceil(state.c3 * 1.6);
+        save(); updateHud();
       }
     });
 
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      state.score = 0;
-      state.wave = 1;
-      state.power = 1;
-      state.auto = 0;
-      state.critChance = 0.18;
-      state.c1 = 10;
-      state.c2 = 50;
-      state.c3 = 30;
-      combo = 0;
-      ultLeft = 0;
-      spawnWave(true);
-      saveState();
-      render();
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      enemies = []; bullets = []; particles = []; texts = [];
+      player.hp = player.maxHp; combo = 0; ultCd = 0; paused = false;
+      document.getElementById('gameOver').classList.remove('show');
+      startWave(1);
     });
 
-    setInterval(() => {
-      const now = Date.now();
-      if (combo > 0 && now - lastHitAt > COMBO_WINDOW) {
-        combo = 0;
-      }
-      const left = combo > 0 ? Math.max(0, 1 - (now - lastHitAt) / COMBO_WINDOW) : 0;
-      document.getElementById('comboBar').style.width = `${left * 100}%`;
-      if (ultLeft > 0) {
-        ultLeft -= 0.1;
-        if (ultLeft < 0) ultLeft = 0;
-        ultBtn.disabled = ultLeft > 0;
-        ultBtn.textContent = ultLeft > 0 ? `УЛЬТА: ПЕРЕЗАРЯДКА (${Math.ceil(ultLeft)}с)` : 'УЛЬТА: РАЗРЯД (ГОТОВО)';
-      }
-    }, 100);
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
 
-    setInterval(() => {
-      if (state.auto > 0) {
-        dealDamage(state.auto, false);
+      if (!paused) {
+        if (ultCd > 0) { ultCd = Math.max(0, ultCd - dt); updateHud(); }
+        if (combo > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) { combo = 0; updateHud(); }
+        }
+
+        // Спавн врагов
+        if (spawned < enemiesToSpawn) {
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnEnemy();
+            spawned += 1;
+            spawnTimer = Math.max(0.42, 1.15 - state.wave * 0.04);
+          }
+        } else if (enemies.length === 0) {
+          state.score += 20 + state.wave * 5;
+          save();
+          startWave(state.wave + 1);
+        }
+
+        // Авто-стрельба
+        shootTimer -= dt;
+        const interval = Math.max(0.11, 0.34 - (state.fireRate - 1) * 0.055);
+        if (shootTimer <= 0) {
+          shootTimer = interval;
+          bullets.push({ x: player.x, y: player.y - 16, vy: -460 });
+        }
+
+        // Обновление пуль
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.y += b.vy * dt;
+          if (b.y < -20) { bullets.splice(i, 1); continue; }
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (Math.hypot(b.x - e.x, b.y - e.y) <= e.r + 6) {
+              bullets.splice(i, 1);
+              if (hitEnemy(e, state.power, false)) enemies.splice(j, 1);
+              break;
+            }
+          }
+        }
+
+        // Обновление врагов
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          e.y += e.vy * dt;
+          if (e.vx) {
+            e.x += e.vx * dt;
+            if (e.x < e.r + 6 || e.x > W - e.r - 6) e.vx *= -1;
+          }
+          if (e.y - e.r > H - 14) {
+            enemies.splice(i, 1);
+            player.hp -= e.type === 'boss' ? 2 : 1;
+            combo = 0; shake = 8;
+            addBurst(e.x, H - 18, '#ff4d6d', 14);
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+            updateHud();
+            if (player.hp <= 0) {
+              paused = true;
+              save();
+              document.getElementById('goStats').textContent = `Счёт: ${Math.floor(state.score)} • Волна: ${state.wave} (Рекорд: ${state.bestWave})`;
+              document.getElementById('gameOver').classList.add('show');
+            }
+          }
+        }
+
+        // Частицы и текст
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = texts.length - 1; i >= 0; i--) {
+          const t = texts[i];
+          t.y -= 36 * dt; t.life -= dt;
+          if (t.life <= 0) texts.splice(i, 1);
+        }
       }
-    }, 1000);
+
+      // Отрисовка
+      ctx.save();
+      if (shake > 0) {
+        ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2);
+        shake = Math.max(0, shake - 28 * dt);
+      }
+      ctx.clearRect(0, 0, W, H);
+
+      // Линия обороны
+      ctx.strokeStyle = 'rgba(255, 42, 133, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, H - 14); ctx.lineTo(W, H - 14); ctx.stroke();
+
+      // Пули
+      for (const b of bullets) {
+        ctx.fillStyle = '#00f5d4';
+        ctx.shadowColor = '#00f5d4';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(b.x - 2.5, b.y - 10, 5, 14);
+      }
+      ctx.shadowBlur = 0;
+
+      // Враги
+      for (const e of enemies) {
+        ctx.fillStyle = e.color;
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        if (e.type === 'boss') {
+          ctx.moveTo(e.x, e.y - e.r);
+          ctx.lineTo(e.x + e.r, e.y);
+          ctx.lineTo(e.x, e.y + e.r);
+          ctx.lineTo(e.x - e.r, e.y);
+          ctx.closePath();
+        } else if (e.type === 'tank') {
+          ctx.rect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2);
+        } else {
+          ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // HP-бар врага
+        const bw = e.r * 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(e.x - bw / 2, e.y - e.r - 9, bw, 5);
+        ctx.fillStyle = e.type === 'boss' ? '#ffd166' : '#ff2a85';
+        ctx.fillRect(e.x - bw / 2, e.y - e.r - 9, bw * Math.max(0, e.hp / e.maxHp), 5);
+      }
+
+      // Истребитель игрока
+      ctx.fillStyle = '#ff2a85';
+      ctx.shadowColor = '#ff2a85';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y - 18);
+      ctx.lineTo(player.x + 15, player.y + 12);
+      ctx.lineTo(player.x, player.y + 5);
+      ctx.lineTo(player.x - 15, player.y + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Частицы
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / 0.45);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Всплывающий урон
+      ctx.font = 'bold 14px system-ui';
+      ctx.textAlign = 'center';
+      for (const t of texts) {
+        ctx.globalAlpha = Math.max(0, t.life / 0.7);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    }
+
+    loadSave();
+    window.addEventListener('resize', resize);
+    resize();
+    startWave(1);
+    updateHud();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
