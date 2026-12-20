@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeonRush Arena</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #090612;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 16px;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .score { font-size: 40px; font-weight: 800; color: #ff2a85; }
+    .reactor {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: 3px solid #9d4edd;
+      background: radial-gradient(circle, #3c096c, #10002b);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .upgrades { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; }
+    button.upg {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #5a189a;
+      background: #190d2e;
+      color: #fff;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <div>NEONRUSH ARENA</div>
+  <div class="score" id="score">0</div>
+  <button class="reactor" id="reactor">РЕАКТОР</button>
+  <div class="upgrades">
+    <button class="upg" id="u1">Перегрузка реактора (+1/клик) — 10</button>
+    <button class="upg" id="u2">Ударная волна (+5/клик) — 50</button>
+    <button class="upg" id="u3">Стабилизатор (+2/сек) — 30</button>
+  </div>
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.expand?.();
+    let score = 0, power = 1, auto = 0;
+    let c1 = 10, c2 = 50, c3 = 30;
+    const scoreEl = document.getElementById('score');
+    const render = () => {
+      scoreEl.textContent = Math.floor(score);
+      document.getElementById('u1').textContent = `Перегрузка реактора (+1/клик) — ${c1}`;
+      document.getElementById('u2').textContent = `Ударная волна (+5/клик) — ${c2}`;
+      document.getElementById('u3').textContent = `Стабилизатор (+2/сек) — ${c3}`;
+    };
+    document.getElementById('reactor').onclick = () => {
+      score += power;
+      tg?.HapticFeedback?.impactOccurred?.('light');
+      render();
+    };
+    document.getElementById('u1').onclick = () => { if (score >= c1) { score -= c1; power += 1; c1 = Math.round(c1 * 1.6); render(); } };
+    document.getElementById('u2').onclick = () => { if (score >= c2) { score -= c2; power += 5; c2 = Math.round(c2 * 1.7); render(); } };
+    document.getElementById('u3').onclick = () => { if (score >= c3) { score -= c3; auto += 2; c3 = Math.round(c3 * 1.65); render(); } };
+    setInterval(() => { if (auto > 0) { score += auto; render(); } }, 1000);
+    render();
+  </script>
+</body>
+</html>
